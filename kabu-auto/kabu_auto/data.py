@@ -2,9 +2,11 @@
 """日足データの置き場（第5章）。
 
 形式: data/daily/{code}.csv   Date,Open,High,Low,Close,Volume（古い順・1日1行）
-  過去 … J-Quants や yfinance で取った CSV を import_csv() でこの形に揃えて入れる
-  今日 … 引け後に kabuステーションAPI の板情報（OpeningPrice/HighPrice/LowPrice/CurrentPrice/
-         TradingVolume）を append_today() で1行足す
+  中身 … J-Quants の調整済み日足（kabu_auto/jquants.py）。毎晩 refresh() で取り直して丸ごと置き換える
+         （分割・併合で過去の値が直るので、足すより置き換えるほうが正しい）
+  ほか … yfinance などで取った CSV を import_csv() でこの形に揃えて入れることもできる
+
+kabuステーションAPI で取った時価・板はここに書かない（kabuステーション利用規約 第4条。第5章 5-1）。
 
 CLAUDE.md のとおり、実データのみ。ダミーは作らない。
 """
@@ -22,7 +24,7 @@ ALIASES = {
     "High": ["High", "AdjustmentHigh", "AdjH", "H", "high"],
     "Low": ["Low", "AdjustmentLow", "AdjL", "L", "low"],
     "Close": ["Close", "AdjustmentClose", "AdjC", "C", "close", "Adj Close"],
-    "Volume": ["Volume", "AdjustmentVolume", "AdjV", "V", "volume"],
+    "Volume": ["Volume", "AdjustmentVolume", "AdjVo", "AdjV", "Vo", "V", "volume"],
 }
 
 
@@ -78,20 +80,29 @@ def open_of(code: str, date: str):
     return None
 
 
-def append_today(code: str, date: str, board: dict) -> str:
-    """板情報（/board の応答）から今日の1行を足す。戻り値は結果の説明（ログ用）。"""
-    close = board.get("CurrentPrice")
-    if close is None:
-        return "値が付いていない（休場・取得時刻が早い?）ので書きません"
-    rows = load(code)
-    if rows and rows[-1]["Date"] == date:
-        return "今日の分はすでにあります（上書きしません）"
-    row = {"Date": date, "Open": board.get("OpeningPrice") or 0, "High": board.get("HighPrice") or 0,
-           "Low": board.get("LowPrice") or 0, "Close": close, "Volume": board.get("TradingVolume") or 0}
-    warn = split_warning(rows, row)
-    rows.append(row)
+def refresh(code: str, date: str, fetched: list) -> str:
+    """J-Quants から取り直した直近の日足（jquants.daily の戻り値）で、その期間を置き換える。
+    期間の外の行は残す。戻り値は結果の説明（ログ用）。"""
+    if not fetched:
+        return "J-Quants から1行も取れませんでした。手元のデータはそのままにします"
+    old = load(code)
+    start = fetched[0]["Date"]
+    end = fetched[-1]["Date"]
+    rows = [r for r in old if r["Date"] < start] + fetched + [r for r in old if r["Date"] > end]
+    note = ""
+    same = {r["Date"]: r["Close"] for r in old if start <= r["Date"] <= end}
+    for r in fetched:
+        prev = same.get(r["Date"])
+        if prev and abs(r["Close"] / prev - 1) > 0.01:
+            note = (f"　★{r['Date']} の終値が前回と違います（{prev:,.1f} → {r['Close']:,.1f}）。"
+                    f"分割・併合で過去の値が直った可能性。{start} より古い行も取り直してください")
+            break
     save(code, rows)
-    return f"追記 {date} 終値 {close:,.1f}" + (f"　★{warn}" if warn else "")
+    last = fetched[-1]
+    if last["Date"] != date:
+        return (f"{date} の分はまだ J-Quants に載っていません（最新 {last['Date']}）。"
+                "時刻を遅らせて取り直すか、プランの遅れを確認してください" + note)
+    return f"{date} 終値 {last['Close']:,.1f}" + note
 
 
 def split_warning(rows: list, new_row: dict) -> str:

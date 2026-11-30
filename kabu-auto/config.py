@@ -6,7 +6,7 @@
 """
 from pathlib import Path
 
-# ---- 対象銘柄（第4章のリストから。kabuステーションAPIの登録上限は50なので 20〜30 まで）
+# ---- 対象銘柄（第4章のリストから。朝の発注と現在値の確認は kabuステーションAPI なので、登録上限50の内側で 20〜30 まで）
 SYMBOLS = [
     "7203",  # トヨタ自動車
     "6758",  # ソニーグループ
@@ -42,6 +42,12 @@ REQUEST_INTERVAL = 0.15     # 情報系は 10件/秒 まで → 約 6.7件/秒 �
 MAX_RETRIES = 3
 API_PASSWORD_ENV = "KABU_API_PASSWORD"          # 本番用 APIパスワード（1-4）
 API_PASSWORD_ENV_TEST = "KABU_API_PASSWORD_TEST"  # 検証用 APIパスワード（1-4 の「検証用」欄。三点セット・図1-5）
+
+# ---- 日足の入手先（第5章）。日足はすべて J-Quants から取る
+#   kabuステーションAPI の時価・板はファイルに残さない（kabuステーション利用規約 第4条「蓄積、編集加工、二次利用」）
+#   無料プラン（Free）は 12 週間遅れで、毎晩の判定に要る「今日の分」が取れない。遅れのない有料プランが要る
+JQUANTS_API_KEY_ENV = "JQUANTS_API_KEY"   # J-Quants のダッシュボードで発行した API キー
+REFRESH_DAYS = 400          # 毎晩、この暦日数ぶんを取り直して置き換える（25日線と、分割の直しを拾うのに足りる長さ）
 
 # ---- 置き場所（このフォルダの中で完結する）
 ROOT = Path(__file__).resolve().parent

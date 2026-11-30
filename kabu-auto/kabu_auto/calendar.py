@@ -44,3 +44,8 @@ def next_trading_day(s: str) -> str:
 
 def today() -> str:
     return f"{_dt.date.today():%Y-%m-%d}"
+
+
+def days_before(s: str, n: int) -> str:
+    """s の n 暦日前（YYYY-MM-DD）。J-Quants から取り直す期間の始まりに使う。"""
+    return f"{to_date(s) - _dt.timedelta(days=n):%Y-%m-%d}"

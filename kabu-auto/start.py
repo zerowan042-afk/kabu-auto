@@ -100,7 +100,7 @@ def mode_paper(step: str = "") -> int:
     if not cal.is_trading_day(d):
         print(f"{d} は休場です。")
         return 0
-    fetch = ask("kabuステーションAPIから今日の分を取りますか？（Y/n）: ", "y").lower() != "n"
+    fetch = ask("J-Quants から今日までの日足を取り直しますか？（Y/n）: ", "y").lower() != "n"
     if fetch:
         from run_collect import collect
         failed = collect(d)
